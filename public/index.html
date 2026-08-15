@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XINU - Video Downloader</title>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<div class="macos-window">
+<div class="title-bar">
+  <div class="window-title">XINU</div>
+</div>
+
+  <div class="window-content">
+    <p class="app-desc">Download Video and Audio</p>
+
+    <div class="input-group">
+      <input type="text" id="url-input" placeholder="Enter video URL (YouTube, Twitter, etc)...">
+      <button id="search-btn">Check</button>
+    </div>
+
+    <div class="error-msg" id="error-box"></div>
+
+    <div class="info-card" id="info-card">
+      <div class="video-details">
+        <img id="video-thumb" class="thumbnail" src="" alt="Thumbnail">
+        <div class="meta">
+          <div id="video-title" class="video-title"></div>
+          <div id="video-author" class="video-author"></div>
+        </div>
+      </div>
+
+      <div class="options-group">
+        <!-- Custom macOS Dropdown -->
+        <div class="custom-dropdown" id="custom-dropdown">
+          <div class="dropdown-trigger" id="dropdown-trigger">Audio Only (MP3)</div>
+          <div class="dropdown-menu" id="dropdown-menu">
+            <div class="dropdown-item" data-value="best">Best Quality (Auto MP4)</div>
+            <div class="dropdown-item active" data-value="mp3">Audio Only (MP3)</div>
+          </div>
+        </div>
+        <select id="format-select" style="display: none;">
+          <option value="best">Best Quality (Auto MP4)</option>
+          <option value="mp3" selected>Audio Only (MP3)</option>
+        </select>
+      </div>
+
+      <button id="download-btn">Download Now</button>
+
+      <div class="progress-container" id="progress-container">
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progress-bar"></div>
+        </div>
+        <div class="status-text">
+          <span id="status-label">Downloading...</span>
+          <span id="status-percent">0%</span>
+        </div>
+      </div>
+
+      <a href="#" id="final-download-link" style="display: none;"></a>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
