@@ -136,7 +136,7 @@ const searchBtn = document.getElementById('search-btn');
 
       formatSelect.innerHTML = `
         <option value="best">Best Quality (Auto MP4)</option>
-        <option value="mp3">Audio Only (MP3)</option>
+        <option value="mp3" selected>Audio Only (MP3)</option>
       `;
 
       if (data.formats && data.formats.length) {
@@ -149,6 +149,7 @@ const searchBtn = document.getElementById('search-btn');
         });
       }
 
+      formatSelect.value = 'mp3';
       updateCustomDropdownUI();
 
       infoCard.style.opacity = '0';
