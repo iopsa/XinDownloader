@@ -339,6 +339,7 @@ app.post('/api/download', async (req, res) => {
     args.push('-f', `${cleanFormat}+bestaudio/best`);
     args.push('--merge-output-format', 'mp4');
     args.push('--remux-video', 'mp4');
+    args.push('--recode-video', 'mp4');
   } else {
     // Cap the shorter-side axis: width for portrait sources, height for
     // landscape. yt-dlp filters have no OR operator, so one chain per shape
@@ -354,6 +355,7 @@ app.post('/api/download', async (req, res) => {
     ].join('/'));
     args.push('--merge-output-format', 'mp4');
     args.push('--remux-video', 'mp4');
+    args.push('--recode-video', 'mp4');
   }
 
   args.push(url);
