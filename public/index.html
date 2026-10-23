@@ -3,70 +3,161 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>XINU - Video Downloader</title>
+  <meta name="theme-color" content="#050706">
+  <meta name="description" content="A focused video and audio downloader powered by yt-dlp.">
+  <title>XINU // Media Downloader</title>
   <link rel="icon" type="image/png" href="/favicon.png?v=3">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-
-<div class="macos-window">
-<div class="title-bar">
-  <div class="window-title">XINU</div>
-</div>
-
-  <div class="window-content">
-    <p class="app-desc">Download Video and Audio</p>
-
-    <div class="input-group">
-      <input type="text" id="url-input" placeholder="Enter video URL (YouTube, Twitter, etc)...">
-      <button id="search-btn">Check</button>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="XINU downloader home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none">
+          <path d="M7 5h18v6M25 21v6H7v-6M11 10l10 12M21 10 11 22" />
+        </svg>
+      </span>
+      <span class="brand-name">XINU</span>
+    </a>
+    <div class="header-meta" aria-label="Service status">
+      <span class="service-status"><span class="status-dot"></span>Service online</span>
+      <span class="edition">YT-DLP / 01</span>
     </div>
+  </header>
 
-    <div class="error-msg" id="error-box"></div>
-
-    <div class="info-card" id="info-card">
-      <div class="video-details">
-        <img id="video-thumb" class="thumbnail" src="" alt="Thumbnail">
-        <div class="meta">
-          <div id="video-title" class="video-title"></div>
-          <div id="video-author" class="video-author"></div>
-        </div>
+  <main>
+    <section class="workspace" aria-labelledby="workspace-title">
+      <div class="section-label">
+        <span>INPUT TERMINAL</span>
+        <span>URL / HTTP(S)</span>
       </div>
 
-      <div class="options-group">
-        <!-- Custom macOS Dropdown -->
-        <div class="custom-dropdown" id="custom-dropdown">
-          <div class="dropdown-trigger" id="dropdown-trigger">Audio Only (MP3)</div>
-          <div class="dropdown-menu" id="dropdown-menu">
-            <div class="dropdown-item" data-value="best">Best Quality (Auto MP4)</div>
-            <div class="dropdown-item active" data-value="mp3">Audio Only (MP3)</div>
+      <div class="workspace-grid">
+        <div class="workspace-intro">
+          <p class="eyebrow"><span>01</span> Source address</p>
+          <h2 id="workspace-title">Start with<br>the link.</h2>
+          <p>Paste a supported public media URL. The source is inspected before any download begins.</p>
+        </div>
+
+        <div class="terminal-panel register-frame">
+          <form class="input-group" id="url-form">
+            <label for="url-input">Media URL</label>
+            <div class="input-row">
+              <input type="url" id="url-input" placeholder="https://example.com/watch/..." autocomplete="url" spellcheck="false" required>
+              <button id="search-btn" class="primary-action" type="submit">
+                <span>Inspect source</span>
+                <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 10h12M11 5l5 5-5 5" /></svg>
+              </button>
+            </div>
+          </form>
+
+          <div class="terminal-footer">
+            <span>SUPPORTED BY YT-DLP</span>
+            <span>PRIVATE NETWORKS BLOCKED</span>
+          </div>
+
+          <div class="error-msg" id="error-box" role="alert"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="info-card" id="info-card" aria-labelledby="video-title">
+      <div class="section-label">
+        <span>SOURCE MANIFEST</span>
+        <span id="manifest-status">MEDIA / READY</span>
+      </div>
+
+      <div class="result-grid">
+        <div class="preview-column">
+          <div class="thumbnail-frame register-frame">
+            <img id="video-thumb" class="thumbnail" src="" alt="Source media thumbnail">
+            <span class="frame-code">PREVIEW / 16:09</span>
+          </div>
+
+          <div class="meta">
+            <p class="meta-kicker">Identified source</p>
+            <h2 id="video-title" class="video-title"></h2>
+            <div class="source-meta">
+              <span>Creator</span>
+              <strong id="video-author"></strong>
+              <span>Duration</span>
+              <strong id="video-duration">--:--</strong>
+            </div>
           </div>
         </div>
-        <select id="format-select" style="display: none;">
-          <option value="best">Best Quality (Auto MP4)</option>
-          <option value="mp3" selected>Audio Only (MP3)</option>
-        </select>
+
+        <div class="output-column">
+          <div class="output-heading">
+            <span class="eyebrow"><span>03</span> Output profile</span>
+            <span class="format-count" id="format-count">02 formats</span>
+          </div>
+
+          <div class="options-group">
+            <label id="format-label">Choose format</label>
+            <div class="custom-dropdown" id="custom-dropdown">
+              <button class="dropdown-trigger" id="dropdown-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="format-label dropdown-trigger">
+                <span>Audio Only (MP3)</span>
+                <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m5 8 5 5 5-5" /></svg>
+              </button>
+              <div class="dropdown-menu" id="dropdown-menu" role="listbox" tabindex="-1"></div>
+            </div>
+            <select id="format-select" aria-hidden="true" tabindex="-1">
+              <option value="best">Best Quality (Auto MP4)</option>
+              <option value="mp3" selected>Audio Only (MP3)</option>
+            </select>
+          </div>
+
+          <button id="download-btn" class="download-action" type="button">
+            <span>Begin download</span>
+            <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 3v10M6 9l4 4 4-4M4 17h12" /></svg>
+          </button>
+
+          <div class="progress-container" id="progress-container" aria-live="polite">
+            <div class="status-text">
+              <span id="status-label">Preparing transfer...</span>
+              <span id="status-percent">0%</span>
+            </div>
+            <div class="progress-bar-bg" role="progressbar" aria-label="Download progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="progress-bar-fill" id="progress-bar"></div>
+            </div>
+          </div>
+
+          <a href="#" id="final-download-link" hidden></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-grid" aria-hidden="true"></div>
+      <div class="hero-copy">
+        <p class="eyebrow"><span>02</span> Media retrieval utility</p>
+        <h1 id="page-title">Pull the signal.<br><em>Keep the file.</em></h1>
+        <p class="hero-intro">A direct route from public media links to clean video or audio files. No account, no clutter.</p>
       </div>
 
-      <button id="download-btn">Download Now</button>
+      <dl class="spec-list" aria-label="Service specifications">
+        <div><dt>Video ceiling</dt><span></span><dd>1080P</dd></div>
+        <div><dt>Audio output</dt><span></span><dd>MP3</dd></div>
+        <div><dt>File retention</dt><span></span><dd>05 MIN</dd></div>
+      </dl>
+    </section>
 
-      <div class="progress-container" id="progress-container">
-        <div class="progress-bar-bg">
-          <div class="progress-bar-fill" id="progress-bar"></div>
-        </div>
-        <div class="status-text">
-          <span id="status-label">Downloading...</span>
-          <span id="status-percent">0%</span>
-        </div>
-      </div>
+    <section class="trust-strip" aria-label="Service notes">
+      <p><span class="status-dot"></span>Files expire automatically after five minutes.</p>
+      <p>Use this service only for media you have permission to download.</p>
+    </section>
+  </main>
 
-      <a href="#" id="final-download-link" style="display: none;"></a>
+  <footer>
+    <div>
+      <span>XINU</span>
+      <p>Public media utility<br>Built around yt-dlp</p>
     </div>
-  </div>
-</div>
+    <p class="footer-mark">SIGNAL<br>TO FILE</p>
+  </footer>
 
-<div id="toast-container" aria-live="polite" aria-atomic="true"></div>
+  <div id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-<script src="/app.js"></script>
+  <script src="/app.js"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 module.exports = {
   apps: [
     {
-      name: 'xinu',
+      name: 'xinu-downloader',
       script: 'index.js',
       cwd: '/home/downloader',
       instances: 1,

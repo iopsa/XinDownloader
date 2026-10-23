@@ -14,7 +14,9 @@ app.set('trust proxy', 1);
 // Security headers (prevent MIME sniffing, clickjacking, etc.)
 app.use(helmet());
 
-// Rate limiting: max 15 requests per minute per IP
+// Rate limiting: 15 requests/minute/IP for the expensive yt-dlp endpoints.
+// Status polling and thumbnails get separate, higher limits so the live
+// progress poller can never exhaust the budget of a real action.
 const apiLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
   max: 15,
@@ -23,9 +25,28 @@ const apiLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const statusLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 150,
+  message: { error: 'Too many status checks from this IP, please slow down.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const thumbLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000,
+  max: 60,
+  message: { error: 'Too many thumbnail requests from this IP, please slow down.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 app.use(express.json({ limit: '10kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
-app.use('/api/', apiLimiter);
+app.use('/api/info', apiLimiter);
+app.use('/api/download', apiLimiter);
+app.use('/api/status/', statusLimiter);
+app.use('/api/thumb', thumbLimiter);
 
 const DOWNLOADS_DIR = path.join(__dirname, 'public', 'downloads');
 if (!fs.existsSync(DOWNLOADS_DIR)) {
@@ -169,6 +190,21 @@ async function isValidUrl(urlString) {
   return true;
 }
 
+// Extract the last yt-dlp ERROR line so failures surface their real cause
+// (to the UI and in PM2 logs) instead of a generic message. Sanitized:
+// whitespace collapsed, absolute paths masked, length capped.
+function extractYtDlpError(stderr) {
+  const matches = String(stderr).match(/ERROR:\s*(.+)/g);
+  if (!matches || !matches.length) return null;
+  const sanitized = matches[matches.length - 1]
+    .replace(/^ERROR:\s*/, '')
+    .replace(/\/[^\s'"]*/g, '<path>')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!sanitized) return null;
+  return sanitized.length > 160 ? `${sanitized.slice(0, 157)}...` : sanitized;
+}
+
 // Endpoint to fetch video info
 app.post('/api/info', async (req, res) => {
   const { url } = req.body;
@@ -176,7 +212,9 @@ app.post('/api/info', async (req, res) => {
     return res.status(400).json({ error: 'Valid external HTTP/HTTPS URL is required' });
   }
 
-  const ytDlp = spawn('yt-dlp', ['--js-runtimes', 'node', '-J', '--no-playlist', '--max-filesize', MAX_FILESIZE, url]);
+  // yt-dlp internal retries + socket timeout keep transient source errors
+  // (stalled HTTP requests, occasional video-host hiccups) from failing a job.
+  const ytDlp = spawn('yt-dlp', ['--js-runtimes', 'node', '--retries', '5', '--socket-timeout', '30', '-J', '--no-playlist', '--max-filesize', MAX_FILESIZE, url]);
   let output = '';
   let errorOutput = '';
 
@@ -185,31 +223,53 @@ app.post('/api/info', async (req, res) => {
 
   ytDlp.on('close', (code) => {
     if (code !== 0) {
-      return res.status(500).json({ error: 'Failed to retrieve video details. Make sure the URL is valid.' });
+      console.error(`yt-dlp info failed (code ${code}): ${errorOutput.trim().slice(-400)}`);
+      return res.status(500).json({ error: extractYtDlpError(errorOutput) || 'Failed to retrieve video details. Make sure the URL is valid.' });
     }
     try {
       const data = JSON.parse(output);
-      const seen = new Set();
-      const formats = [];
+      // Offered qualities, de-duplicated per resolution. Dimensions come
+      // from width/height first (always numeric) with the resolution string
+      // as fallback. Quality is measured on the SHORTER side so portrait
+      // sources (TikTok, Shorts, Reels — long side 1280/1920) stay visible;
+      // the shorter side is the classic "1080p" metric for both
+      // orientations. When one resolution has several bitrates (TikTok),
+      // keep the richest one.
+      const bestByRes = new Map();
       for (const f of (data.formats || [])) {
-        if (f.resolution === 'audio only' || f.vcodec === 'none' || !f.resolution) continue;
-        
-        const match = f.resolution.match(/(?:(\d+)x)?(\d+)/);
-        const height = match ? parseInt(match[2], 10) : 0;
-        if (height < 480 || height > MAX_RESOLUTION) continue;
+        if (f.vcodec === 'none' || !f.vcodec) continue; // skip audio & storyboards
 
-        if (!seen.has(f.resolution)) {
-          seen.add(f.resolution);
-          formats.push({
-            format_id: f.format_id,
-            ext: 'mp4',
-            resolution: f.resolution,
-            filesize: f.filesize || f.filesize_approx || null,
-            vcodec: f.vcodec,
-            acodec: f.acodec,
+        let width = f.width || 0;
+        let height = f.height || 0;
+        if ((width < 1 || height < 1) && f.resolution) {
+          const m = f.resolution.match(/(\d+)x(\d+)/);
+          if (m) {
+            if (width < 1) width = parseInt(m[1], 10);
+            if (height < 1) height = parseInt(m[2], 10);
+          }
+        }
+        if (width < 1 || height < 1) continue; // no usable dimensions
+        const shortSide = Math.min(width, height);
+        if (shortSide < 480 || shortSide > MAX_RESOLUTION) continue;
+
+        const resolution = f.resolution || `${width}x${height}`;
+        const score = f.filesize || f.filesize_approx || f.tbr || 0;
+        const prev = bestByRes.get(resolution);
+        if (!prev || score > prev.score) {
+          bestByRes.set(resolution, {
+            score,
+            format: {
+              format_id: f.format_id,
+              ext: f.ext || 'mp4',
+              resolution,
+              filesize: f.filesize || f.filesize_approx || null,
+              vcodec: f.vcodec,
+              acodec: f.acodec,
+            },
           });
         }
       }
+      const formats = Array.from(bestByRes.values()).map((entry) => entry.format);
 
       res.json({
         title: data.title,
@@ -226,7 +286,7 @@ app.post('/api/info', async (req, res) => {
 
 // Endpoint to start download
 app.post('/api/download', async (req, res) => {
-  const { url, format, resolution } = req.body;
+  const { url, format, resolution, orientation } = req.body;
   if (!url || !(await isValidUrl(url))) {
     return res.status(400).json({ error: 'Valid external HTTP/HTTPS URL is required' });
   }
@@ -244,6 +304,7 @@ app.post('/api/download', async (req, res) => {
   // Clean inputs to avoid any parameter abuse
   const cleanFormat = (format && /^[a-zA-Z0-9+]+$/.test(format)) ? format : 'best';
   const safeResolution = (resolution && /^[a-zA-Z0-9]+$/.test(resolution)) ? resolution : 'best';
+  const safeOrientation = (orientation === 'portrait' || orientation === 'landscape') ? orientation : 'landscape';
 
   const jobId = Date.now().toString() + Math.random().toString(36).substring(2, 8);
   jobs[jobId] = { status: 'downloading', progress: 0, fileUrl: null, error: null };
@@ -251,7 +312,9 @@ app.post('/api/download', async (req, res) => {
 
   res.json({ jobId });
 
-  const args = ['--js-runtimes', 'node', '--no-playlist', '--no-write-thumbnail', '--max-filesize', MAX_FILESIZE, '--rm-cache-dir'];
+  // yt-dlp internal retries + socket timeout keep transient source errors
+  // (stalled HTTP requests, occasional video-host hiccups) from failing a job.
+  const args = ['--js-runtimes', 'node', '--retries', '5', '--fragment-retries', '10', '--socket-timeout', '30', '--no-playlist', '--no-write-thumbnail', '--max-filesize', MAX_FILESIZE, '--rm-cache-dir'];
 
   // Cap requested resolution to MAX_RESOLUTION to limit bandwidth/disk abuse
   let cleanRes = safeResolution.split('x').pop();
@@ -263,25 +326,47 @@ app.post('/api/download', async (req, res) => {
   if (!cleanRes.endsWith('p') && cleanRes !== 'best') cleanRes += 'p';
 
   const suffix = (cleanFormat === 'mp3') ? '' : ` [${cleanRes}]`;
-  const template = path.join(DOWNLOADS_DIR, `XINU-${jobId}-%(title)s${suffix}.%(ext)s`);
+  // Byte-truncate the title field: long captions (Facebook!) can push the
+  // filename over the filesystem's 255-byte component limit (ENAMETOOLONG).
+  const template = path.join(DOWNLOADS_DIR, `XINU-${jobId}-%(title).150B${suffix}.%(ext)s`);
   args.push('-o', template);
 
   if (cleanFormat === 'mp3') {
     args.push('-f', 'ba', '-x', '--audio-format', 'mp3', '--audio-quality', '0');
   } else if (cleanFormat && cleanFormat !== 'best') {
-    const heightCap = `[height<=${MAX_RESOLUTION}]`;
-    args.push('-f', `${cleanFormat}${heightCap}+bestaudio/best`);
+    // The id already passed the picker's short-side cap in /api/info —
+    // re-filtering by height here would reject portrait ids (1280/1920 tall).
+    args.push('-f', `${cleanFormat}+bestaudio/best`);
     args.push('--merge-output-format', 'mp4');
+    args.push('--remux-video', 'mp4');
   } else {
-    args.push('-f', `bestvideo[ext=mp4][height<=${MAX_RESOLUTION}]+bestaudio[ext=m4a]/best[ext=mp4][height<=${MAX_RESOLUTION}]/best[height<=${MAX_RESOLUTION}]`);
+    // Cap the shorter-side axis: width for portrait sources, height for
+    // landscape. yt-dlp filters have no OR operator, so one chain per shape
+    // (orientation is validated upstream, client sends it from the scan).
+    const cap = MAX_RESOLUTION;
+    const side = (safeOrientation === 'portrait') ? 'width' : 'height';
+    args.push('-f', [
+      `bv*[ext=mp4][${side}<=${cap}]+ba[ext=m4a]`,
+      `b[ext=mp4][${side}<=${cap}]`,
+      `bv*[${side}<=${cap}]+ba`,
+      `b[${side}<=${cap}]`,
+      'b',
+    ].join('/'));
+    args.push('--merge-output-format', 'mp4');
+    args.push('--remux-video', 'mp4');
   }
 
   args.push(url);
 
   const ytDlp = spawn('yt-dlp', args);
+  let errorOutput = '';
+  ytDlp.stderr.on('data', (data) => { errorOutput += data.toString(); });
 
-  // Hard timeout: force kill runaway/stuck downloads
+  // Hard timeout: force kill runaway/stuck downloads. The close handler
+  // below leaves the final state alone once this timeout has finalized it.
+  let timedOut = false;
   const killTimer = setTimeout(() => {
+    timedOut = true;
     ytDlp.kill('SIGKILL');
     finishJob(jobId, clientIp, 'failed', 'Download timed out after 10 minutes.');
   }, DOWNLOAD_TIMEOUT);
@@ -296,34 +381,42 @@ app.post('/api/download', async (req, res) => {
 
   ytDlp.on('close', (code) => {
     clearTimeout(killTimer);
-    if (code !== 0) {
-      finishJob(jobId, clientIp, 'failed', 'Download process exited with error.');
-      return;
-    }
+    if (timedOut) return; // already finalized by the timeout path
 
-    fs.readdir(DOWNLOADS_DIR, (err, files) => {
-      if (err) {
-        finishJob(jobId, clientIp, 'failed', 'Failed to find downloaded file.');
+    try {
+      if (code !== 0) {
+        console.error(`[${jobId}] yt-dlp failed (exit ${code}): ${errorOutput.trim().slice(-400)}`);
+        finishJob(jobId, clientIp, 'failed', extractYtDlpError(errorOutput) || 'Download process exited with error.');
         return;
       }
 
-      const matchedFile = files.find(f => f.startsWith(`XINU-${jobId}-`));
-      if (matchedFile) {
-        const cleanName = matchedFile.replace(`XINU-${jobId}-`, '');
-        const oldPath = path.join(DOWNLOADS_DIR, matchedFile);
-        const newPath = path.join(DOWNLOADS_DIR, cleanName);
+      fs.readdir(DOWNLOADS_DIR, (err, files) => {
+        if (err) {
+          finishJob(jobId, clientIp, 'failed', 'Failed to find downloaded file.');
+          return;
+        }
 
-        fs.rename(oldPath, newPath, (renameErr) => {
-          if (renameErr) {
-            finishJob(jobId, clientIp, 'completed', null, `/downloads/${encodeURIComponent(matchedFile)}`);
-          } else {
-            finishJob(jobId, clientIp, 'completed', null, `/downloads/${encodeURIComponent(cleanName)}`);
-          }
-        });
-      } else {
-        finishJob(jobId, clientIp, 'failed', 'Downloaded file not found in storage.');
-      }
-    });
+        const matchedFile = files.find(f => f.startsWith(`XINU-${jobId}-`));
+        if (matchedFile) {
+          const cleanName = matchedFile.replace(`XINU-${jobId}-`, '');
+          const oldPath = path.join(DOWNLOADS_DIR, matchedFile);
+          const newPath = path.join(DOWNLOADS_DIR, cleanName);
+
+          fs.rename(oldPath, newPath, (renameErr) => {
+            if (renameErr) {
+              finishJob(jobId, clientIp, 'completed', null, `/downloads/${encodeURIComponent(matchedFile)}`);
+            } else {
+              finishJob(jobId, clientIp, 'completed', null, `/downloads/${encodeURIComponent(cleanName)}`);
+            }
+          });
+        } else {
+          finishJob(jobId, clientIp, 'failed', 'Downloaded file not found in storage.');
+        }
+      });
+    } catch (err) {
+      console.error(`[${jobId}] close handler error:`, err);
+      finishJob(jobId, clientIp, 'failed', 'Internal error after download.');
+    }
   });
 });
 
