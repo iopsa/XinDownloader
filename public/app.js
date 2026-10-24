@@ -219,22 +219,33 @@ urlForm.addEventListener('submit', async (event) => {
       let bestShort = 0;
       data.formats.forEach((format) => {
         const dims = format.resolution.match(/^(\d+)x(\d+)$/);
+        let w = 0, h = 0;
         if (dims) {
-          const w = parseInt(dims[1], 10);
-          const h = parseInt(dims[2], 10);
-          if (w > 0 && h > 0) {
-            const shortSide = Math.min(w, h);
-            // Track the richest offered format to learn the source shape.
-            if (shortSide >= bestShort) {
-              bestShort = shortSide;
-              currentOrientation = w < h ? 'portrait' : 'landscape';
-            }
+          w = parseInt(dims[1], 10);
+          h = parseInt(dims[2], 10);
+        }
+        if (w > 0 && h > 0) {
+          const shortSide = Math.min(w, h);
+          if (shortSide >= bestShort) {
+            bestShort = shortSide;
+            currentOrientation = w < h ? 'portrait' : 'landscape';
           }
         }
-        const size = format.filesize ? ` / ${(format.filesize / (1024 * 1024)).toFixed(1)} MB` : '';
+
+        // Build a human-friendly label. For portrait sources the well-known
+        // quality tier is the SHORT side (480/720/1080 — the same numbers
+        // people know from landscape video). Tag portrait sources so users
+        // understand the video shape.
+        let qualityLabel = format.resolution;
+        if (w > 0 && h > 0) {
+          const shortSide = Math.min(w, h);
+          const isPortrait = w < h;
+          qualityLabel = `${shortSide}p${isPortrait ? ' Portrait' : ''}`;
+        }
+        const size = format.filesize ? ` — ${(format.filesize / (1024 * 1024)).toFixed(1)} MB` : '';
         const option = document.createElement('option');
         option.value = format.format_id;
-        option.textContent = `${format.resolution} / ${format.ext.toUpperCase()}${size}`;
+        option.textContent = `${qualityLabel} / MP4${size}`;
         formatSelect.appendChild(option);
       });
     }
