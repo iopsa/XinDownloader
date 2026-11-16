@@ -15,7 +15,7 @@ var (
 	pathMaskRe  = regexp.MustCompile(`/[^\s'"]*/`)
 )
 
-// extractYtDlpError mirrors the original index.js helper: take the LAST
+// extractYtDlpError mirrors the original helper: take the LAST
 // "ERROR:" line, mask absolute paths, collapse whitespace, cap at 160 chars.
 func extractYtDlpError(stderr string) *string {
 	matches := errorLineRe.FindAllStringSubmatch(stderr, -1)

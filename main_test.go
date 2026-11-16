@@ -138,7 +138,7 @@ func TestBuildDownloadArgs(t *testing.T) {
 	}
 
 	for _, args := range [][]string{portrait, capped, specific} {
-		if !hasArgValue(args, "--recode-video", "mp4") {
+		if !hasArgPair(args, "--recode-video", "mp4") {
 			t.Errorf("video paths need --recode-video mp4: %v", args)
 		}
 	}
@@ -156,10 +156,6 @@ func hasArgPair(args []string, flag, value string) bool {
 		}
 	}
 	return false
-}
-
-func hasArgValue(args []string, flag, value string) bool {
-	return hasArgPair(args, flag, value)
 }
 
 func TestEncodePathComponent(t *testing.T) {

@@ -119,7 +119,7 @@ func extOrDefault(ext string) string {
 	return ext
 }
 
-// pickFormats reproduces the /api/info picker from index.js: skip audio-only,
+// pickFormats reproduces the original /api/info picker: skip audio-only,
 // measure quality on the SHORTER side (480-1080), de-duplicate per resolution
 // keeping the richest bitrate, preserve first-seen order.
 func pickFormats(formats []ytFormat) []formatOut {
@@ -285,7 +285,7 @@ func handleDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Clean inputs to avoid any parameter abuse (same regexes as index.js).
+	// Clean inputs to avoid any parameter abuse (same regexes as the original backend).
 	cleanFormat := "best"
 	if body.Format != "" && formatInputRe.MatchString(body.Format) {
 		cleanFormat = body.Format

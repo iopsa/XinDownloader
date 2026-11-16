@@ -36,7 +36,7 @@ func newJobManager() *jobManager {
 	}
 }
 
-// todayKey uses UTC to match Date.toISOString().slice(0, 10) from index.js.
+// todayKey uses UTC to match the frontend's date key.
 func todayKey() string {
 	return time.Now().UTC().Format("2006-01-02")
 }
@@ -69,6 +69,14 @@ func (jm *jobManager) registerDaily(ip string) int {
 	jm.mu.Lock()
 	defer jm.mu.Unlock()
 	k := todayKey()
+	if len(jm.ipDaily) > 4096 {
+		// Keep the quota table bounded: drop counters from previous days.
+		for key, v := range jm.ipDaily {
+			if v.date != k {
+				delete(jm.ipDaily, key)
+			}
+		}
+	}
 	dc, ok := jm.ipDaily[ip]
 	if !ok || dc.date != k {
 		dc = &dailyCount{date: k}
@@ -93,12 +101,6 @@ func (jm *jobManager) addActive(ip, id string) {
 	jm.ipActive[ip][id] = true
 }
 
-func (jm *jobManager) removeActive(ip, id string) {
-	jm.mu.Lock()
-	defer jm.mu.Unlock()
-	delete(jm.ipActive[ip], id)
-}
-
 // finishJob finalizes a job and schedules its removal after jobTTL.
 func (jm *jobManager) finishJob(id, ip, status string, errMsg *string, fileURL *string) {
 	jm.mu.Lock()
@@ -114,6 +116,9 @@ func (jm *jobManager) finishJob(id, ip, status string, errMsg *string, fileURL *
 		}
 	}
 	delete(jm.ipActive[ip], id)
+	if len(jm.ipActive[ip]) == 0 {
+		delete(jm.ipActive, ip)
+	}
 	jm.mu.Unlock()
 
 	if !ok {

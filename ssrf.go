@@ -7,7 +7,7 @@ import (
 )
 
 // isPrivateIP reports whether ip is private/loopback/link-local/reserved.
-// Ported faithfully from the original isPrivateIp() in index.js.
+// Ported faithfully from the original backend.
 func isPrivateIP(ip net.IP) bool {
 	// IPv4 (To4 also unwraps IPv4-mapped IPv6 like ::ffff:1.2.3.4).
 	if ip4 := ip.To4(); ip4 != nil {
