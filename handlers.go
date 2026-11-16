@@ -218,7 +218,7 @@ func handleInfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cmd := exec.Command("yt-dlp", "--js-runtimes", "node", "--retries", "5", "--socket-timeout", "30", "-J", "--no-playlist", "--max-filesize", maxFileSize, body.URL)
+	cmd := exec.Command("yt-dlp", "--retries", "5", "--socket-timeout", "30", "-J", "--no-playlist", "--max-filesize", maxFileSize, body.URL)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
@@ -309,7 +309,7 @@ func handleDownload(w http.ResponseWriter, r *http.Request) {
 
 // buildDownloadArgs assembles the exact yt-dlp invocation used before.
 func buildDownloadArgs(jobID, rawURL, cleanFormat, safeResolution, safeOrientation string) []string {
-	args := []string{"--js-runtimes", "node", "--retries", "5", "--fragment-retries", "10", "--socket-timeout", "30", "--no-playlist", "--no-write-thumbnail", "--max-filesize", maxFileSize, "--rm-cache-dir"}
+	args := []string{"--retries", "5", "--fragment-retries", "10", "--socket-timeout", "30", "--no-playlist", "--no-write-thumbnail", "--max-filesize", maxFileSize, "--rm-cache-dir"}
 
 	// Cap requested resolution to MAX_RESOLUTION (last segment after 'x').
 	parts := strings.Split(safeResolution, "x")

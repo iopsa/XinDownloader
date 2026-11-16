@@ -20,20 +20,18 @@ TikTok, Facebook, Twitter/X, Reddit, and any other site supported by
 All free software:
 
 - **Go 1.24+** — one-time build only
-- **Node.js 18+** — used by yt-dlp as its JavaScript engine
+- **Python 3 + pip** — runs yt-dlp
 - **yt-dlp** with the `curl-cffi` extra — the download engine
 - **ffmpeg** — audio extraction and merging
-- **PM2** — keeps the site running
 - **Git**
 
 ## Installation (Ubuntu/Debian)
 
-### 1. Install Node.js and Git
+### 1. Install Git and Python
 
 ```bash
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-sudo apt install -y nodejs git
-node -v
+sudo apt update && sudo apt install -y git python3-pip
+python3 -m pip --version
 ```
 
 ### 2. Install Go (one time, to build)
@@ -87,20 +85,21 @@ PORT=3005 ./xindownloader
 Open `http://YOUR-SERVER-IP:3005` in a browser. Press `Ctrl+C` to stop.
 If it is unreachable from outside: `sudo ufw allow 3005`.
 
-### 8. Run permanently with PM2
+### 8. Run permanently with systemd
+
+Ubuntu's built-in service manager starts XinDownloader on boot and restarts it automatically if it crashes.
 
 ```bash
-sudo npm install -g pm2
-pm2 start ecosystem.config.js
-pm2 save
-pm2 startup
+sudo cp xindownloader.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now xindownloader
+sudo systemctl status xindownloader --no-pager
 ```
 
-Run the long command printed by `pm2 startup`, then confirm with `pm2 list`
-that the status is `online`. To view logs:
+To view logs:
 
 ```bash
-pm2 logs xindownloader --lines 50
+sudo journalctl -u xindownloader -f
 ```
 
 ## Updating
@@ -109,7 +108,7 @@ pm2 logs xindownloader --lines 50
 cd /home/downloader
 git pull
 CGO_ENABLED=0 go build -o xindownloader .
-pm2 restart xindownloader
+sudo systemctl restart xindownloader
 ```
 
 ## Limits
@@ -130,14 +129,14 @@ These values live at the top of `config.go`.
 | Problem | Fix |
 |---|---|
 | "Too many requests" | Wait a minute, then try again |
-| TikTok/Facebook links fail | Update yt-dlp (step 6), then `pm2 restart xindownloader` |
+| TikTok/Facebook links fail | Update yt-dlp (step 6), then `sudo systemctl restart xindownloader` |
 | Download stops midway | The server restarted; try again |
 | Result file unavailable | It expired after 5 minutes; download again |
-| Anything else | Check `pm2 logs xindownloader --lines 50` |
+| Anything else | Check `sudo journalctl -u xindownloader --since "5 min ago"` |
 
 ## Technical notes
 
 - Backend: Go (single static binary). Frontend: plain HTML/CSS/JS in `public/`.
-- Process manager: `ecosystem.config.js` (app name `xindownloader`, port `3005`).
+- Process manager: `xindownloader.service` (systemd, port 3005).
 - API: `POST /api/info`, `POST /api/download`, `GET /api/status/:jobId`, `GET /api/thumb`.
 - Current version: `v0.1.0`.

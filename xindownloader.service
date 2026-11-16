@@ -1,0 +1,15 @@
+[Unit]
+Description=XinDownloader video downloader
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/downloader
+ExecStart=/home/downloader/xindownloader
+Environment=PORT=3005
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
