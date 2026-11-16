@@ -1,8 +1,10 @@
 package main
 
 import (
+	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -207,5 +209,58 @@ func TestJobManagerLifecycle(t *testing.T) {
 	}
 	if _, ok := m.get("missing"); ok {
 		t.Fatal("missing job should not exist")
+	}
+}
+
+func TestHTTPHandlersBasics(t *testing.T) {
+	srv := httptest.NewServer(newHandler())
+	defer srv.Close()
+
+	// Home page carries the same security headers as before.
+	resp, err := http.Get(srv.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Errorf("home status = %d, want 200", resp.StatusCode)
+	}
+	if resp.Header.Get("Content-Security-Policy") == "" {
+		t.Error("CSP header missing")
+	}
+
+	// The downloads folder must never be listable.
+	resp, err = http.Get(srv.URL + "/downloads/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 404 {
+		t.Errorf("downloads dir status = %d, want 404", resp.StatusCode)
+	}
+
+	// Empty JSON body behaves like express.json: handler validation answers.
+	req, _ := http.NewRequest("POST", srv.URL+"/api/info", nil)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 400 || !strings.Contains(string(body), "URL is required") {
+		t.Errorf("empty body: status=%d body=%s", resp.StatusCode, body)
+	}
+
+	// Status endpoint validates the jobId shape.
+	resp, err = http.Get(srv.URL + "/api/status/bad!id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 400 {
+		t.Errorf("bad job id status = %d, want 400", resp.StatusCode)
 	}
 }

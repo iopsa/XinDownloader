@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -26,7 +27,20 @@ var (
 	jobIDRe       = regexp.MustCompile(`^[a-zA-Z0-9]+$`)
 )
 
-var thumbClient = &http.Client{Timeout: 8 * time.Second}
+// thumbClient proxies thumbnails; every redirect hop is re-validated so a
+// public image URL cannot bounce the request onto an internal address.
+var thumbClient = &http.Client{
+	Timeout: 8 * time.Second,
+	CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 5 {
+			return errors.New("too many redirects")
+		}
+		if !isValidURL(req.URL.String()) {
+			return errors.New("redirect target blocked")
+		}
+		return nil
+	},
+}
 
 type formatOut struct {
 	FormatID   string   `json:"format_id"`
@@ -78,6 +92,11 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, bodyLimitBytes)
 	dec := json.NewDecoder(r.Body)
 	if err := dec.Decode(dst); err != nil {
+		if errors.Is(err, io.EOF) {
+			// Empty body behaves like express.json: the handler sees an empty
+			// object and its own validation answers.
+			return true
+		}
 		if _, ok := err.(*http.MaxBytesError); ok {
 			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "Request body too large"})
 			return false

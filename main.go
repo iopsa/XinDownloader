@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -25,17 +26,37 @@ func main() {
 	}
 	go cleanupLoop()
 
+	srv := &http.Server{
+		Addr:              ":" + port,
+		Handler:           newHandler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+	log.Printf("XinDownloader server running at http://localhost:%s", port)
+	log.Fatal(srv.ListenAndServe())
+}
+
+// newHandler wires every route and wraps them with the security headers.
+func newHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/info", apiLimiter.middleware(handleInfo))
 	mux.HandleFunc("POST /api/download", apiLimiter.middleware(handleDownload))
 	mux.HandleFunc("GET /api/status/{jobID}", statusLimiter.middleware(handleStatus))
 	mux.HandleFunc("GET /api/thumb", thumbLimiter.middleware(handleThumb))
-	mux.Handle("GET /downloads/", http.StripPrefix("/downloads/", http.FileServer(http.Dir(downloadsDir))))
+
+	// Download files are served without a directory index (the old Express
+	// setup never listed the folder either).
+	downloadsServer := http.FileServer(http.Dir(downloadsDir))
+	mux.Handle("GET /downloads/", http.StripPrefix("/downloads/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "" || strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		downloadsServer.ServeHTTP(w, r)
+	})))
 	mux.Handle("GET /", http.FileServer(http.Dir(publicDir)))
 
-	handler := securityHeaders(mux)
-	log.Printf("XinDownloader server running at http://localhost:%s", port)
-	log.Fatal(http.ListenAndServe(":"+port, handler))
+	return securityHeaders(mux)
 }
 
 // cleanupLoop deletes result files older than fileRetention every 30 seconds.

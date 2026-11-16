@@ -68,23 +68,33 @@ Jika server pakai ARM (misalnya Raspberry Pi / VPS ARM), ganti `amd64` dengan `a
 
 ### Langkah 4 — Ambil kode aplikasi
 
-Ganti bagian URL dengan milik Anda sendiri (repo ini privat, siapkan token/SSH key GitHub):
+Repo git-nya masih bernama `xinu-downloader` (nama produk: **XinDownloader**) dan bersifat privat. Ambil dari mirror mana pun yang bisa Anda akses — akun GitHub `x-inu` sedang ditangguhkan, jadi kalau GitHub tidak bisa dibuka, gunakan Codeberg/GitLab/Gitea:
 
 ```bash
 sudo mkdir -p /home/downloader
 sudo chown -R $USER /home/downloader
-git clone https://github.com/x-inu/xinu-downloader.git /home/downloader
+git clone https://codeberg.org/x-inu/xinu-downloader.git /home/downloader
 cd /home/downloader
 ```
+
+URL alternatif:
+
+- GitLab: `https://gitlab.com/Xinu/xinu-downloader.git`
+- Gitea: `https://gitea.com/xinu/xinu-downloader.git`
+- GitHub (bila akun sudah pulih): `https://github.com/x-inu/xinu-downloader.git`
+
+> Siapkan token atau SSH key untuk host yang Anda pilih.
 
 ### Langkah 5 — Bangun aplikasi
 
 ```bash
-go build -o xindownloader .
+CGO_ENABLED=0 go build -o xindownloader .
 ls -la xindownloader
 ```
 
 Jika muncul file `xindownloader` (ukurannya sekitar 10 MB), berarti berhasil.
+
+> `CGO_ENABLED=0` menghasilkan binary statis murni: aman disalin ke server Linux apa pun tanpa mengutak-atik library sistem.
 
 ### Langkah 6 — Pasang ffmpeg
 
@@ -143,7 +153,7 @@ Saat ada kode baru:
 ```bash
 cd /home/downloader
 git pull
-go build -o xindownloader .
+CGO_ENABLED=0 go build -o xindownloader .
 pm2 restart xindownloader
 ```
 
@@ -187,6 +197,7 @@ Batas ini mencegah server disalahgunakan. Angkanya bisa diubah di bagian atas `c
 ## Info ringkas untuk yang paham teknis
 
 - **Struktur:** server ditulis dalam **Go** (`main.go`, `handlers.go`, `jobs.go`, `ratelimit.go`, `ssrf.go`, `security.go`, `util.go`, `config.go`), tampilan web di `public/` (HTML/CSS/JS polos, tanpa framework), `ecosystem.config.js` (PM2, nama `xindownloader`, port `3005`).
+- **Versi:** `v0.1.0` — rilis pertama berbasis Go (single binary pengganti versi Node).
 - **Build:** `go build -o xindownloader .` (satu binary statis, tanpa dependensi eksternal). Uji: `go test ./...`.
 - **API:** `POST /api/info` (pindai) · `POST /api/download` (mulai unduhan → `jobId`, boleh kirim `orientation`: `portrait`/`landscape`) · `GET /api/status/:jobId` (progres) · `GET /api/thumb` (thumbnail via server).
 - **Keamanan:** security headers setara helmet, pengaman SSRF (DNS di-resolve, IP privat ditolak), rate-limit terpisah (`/api/info` + `/api/download` 15/menit, `/api/status` 150/menit, `/api/thumb` 60/menit), kuota per IP, cap 1080p & 2 GB, job TTL 10 menit, cleanup file setiap 30 detik.
