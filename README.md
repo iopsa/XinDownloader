@@ -50,9 +50,14 @@ Use `arm64` instead of `amd64` on ARM servers.
 ```bash
 sudo mkdir -p /home/downloader
 sudo chown -R $USER /home/downloader
-git clone https://github.com/x-inu/xinu-downloader.git /home/downloader
+git clone https://codeberg.org/x-inu/XinDownloader.git /home/downloader
 cd /home/downloader
 ```
+
+Mirrors: [Codeberg](https://codeberg.org/x-inu/XinDownloader) ·
+[GitLab](https://gitlab.com/Xinu/XinDownloader) ·
+[Gitea](https://gitea.com/xinu/XinDownloader) ·
+[Hugging Face](https://huggingface.co/xiomp/xindownloader)
 
 ### 4. Build
 
@@ -137,6 +142,7 @@ These values live at the top of `config.go`.
 ## Technical notes
 
 - Backend: Go (single static binary). Frontend: plain HTML/CSS/JS in `public/`.
+- Layout: `main.go` at the root is the entry point; all server code lives in `internal/app/` (package `app`, entry `app.Run()`); static frontend in `public/`.
 - Process manager: `xindownloader.service` (systemd, port 3005).
 - API: `POST /api/info`, `POST /api/download`, `GET /api/status/:jobId`, `GET /api/thumb`.
 - Current version: `v0.1.0`.

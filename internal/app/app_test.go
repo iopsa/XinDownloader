@@ -1,10 +1,11 @@
-package main
+package app
 
 import (
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -209,6 +210,16 @@ func TestJobManagerLifecycle(t *testing.T) {
 }
 
 func TestHTTPHandlersBasics(t *testing.T) {
+	// Static files live in <repo>/public, so run the handler from the repo root.
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir("../.."); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(wd) }()
+
 	srv := httptest.NewServer(newHandler())
 	defer srv.Close()
 
