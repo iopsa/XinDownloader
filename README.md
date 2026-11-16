@@ -1,49 +1,34 @@
 # XinDownloader
 
-**XinDownloader** ini adalah sebuah situs untuk mengunduh (download) video yang bisa dipasang di server sendiri.
-Cara memakainya sangat sederhana: buka situsnya → **tempel (paste) link video** → lihat hasil pemindaian → pilih format → klik tombol download.
+XinDownloader is a self-hosted website for downloading videos. Paste a link,
+inspect the source, choose a format, and download. It works with YouTube,
+TikTok, Facebook, Twitter/X, Reddit, and any other site supported by
+[yt-dlp](https://github.com/yt-dlp/yt-dlp).
 
-Bisa dipakai untuk tautan dari **YouTube, TikTok, Facebook, Twitter/X, Reddit, dan situs lainnya** —
-selama link tersebut masih didukung oleh mesin pengunduhnya ([yt-dlp](https://github.com/yt-dlp/yt-dlp)) yang terpasang di server.
+> Use it responsibly: only download media you have permission to download, and
+> respect creators' copyrights. You are responsible for how your server is used.
 
-> **PENTING:** Gunakan dengan bijak. Hanya unduh video yang memang berhak Anda unduh,
-> dan hormati hak cipta pembuatnya. Pemilik server bertanggung jawab atas cara pemakaiannya.
+## Features
 
----
+- Inspect a video link: title, duration, thumbnail, and available formats
+- Download MP4 video or MP3 audio (best quality or a chosen resolution, up to 1080p)
+- Portrait sources (TikTok, Shorts, Reels) keep their best quality
+- Files on the server are deleted automatically after 5 minutes
 
-## Yang bisa dilakukan
+## Requirements
 
-- **Pindai link video** — menampilkan judul, durasi, gambar kecil (thumbnail), dan daftar pilihan format.
-- **Unduh video (MP4) atau musik (MP3)** — pilih "Best Quality", kualitas tertentu (misalnya 1080p), atau audio saja.
-- **Video vertikal tetap kualitas terbaik** — TikTok, YouTube Shorts, Reels, dan FB Reels tidak turun kualitas.
-- **Otomatis dirapikan** — file hasil unduhan di server **terhapus sendiri setelah 5 menit**, jadi simpan file segera!
+All free software:
 
----
+- **Go 1.24+** — one-time build only
+- **Node.js 18+** — used by yt-dlp as its JavaScript engine
+- **yt-dlp** with the `curl-cffi` extra — the download engine
+- **ffmpeg** — audio extraction and merging
+- **PM2** — keeps the site running
+- **Git**
 
-## Yang harus ada di server
+## Installation (Ubuntu/Debian)
 
-Semuanya gratis. Perintah pemasangannya ada di bawah:
-
-1. **Go 1.24+** — hanya untuk **membangun** aplikasi sekali saja (hasilnya satu file binary ~10 MB)
-2. **Node.js 18+** — masih dipakai oleh yt-dlp sebagai mesin JavaScript
-3. **yt-dlp** + ekstra `curl-cffi` — mesin pengunduh video (ekstra ini wajib agar TikTok/Facebook bisa dibaca)
-4. **ffmpeg** — alat untuk membuat MP3 dan menyatukan video + audio
-5. **PM2** — supaya situs tetap menyala dan otomatis menyala kembali saat server dimatikan/hidupkan
-6. **Git** — untuk mengambil kode dari GitHub (biasanya sudah ada)
-
-> Panduan ini ditulis untuk **Ubuntu/Debian**. Untuk sistem operasi server lain, bagian `apt` saja yang diganti.
-
----
-
-## Cara Install di Server (tinggal copas, satu per satu)
-
-### Langkah 1 — Masuk ke server
-
-```bash
-ssh root@IP-SERVER-ANDA
-```
-
-### Langkah 2 — Pasang Node.js dan Git
+### 1. Install Node.js and Git
 
 ```bash
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
@@ -51,11 +36,7 @@ sudo apt install -y nodejs git
 node -v
 ```
 
-Jika muncul tulisan `v22.x`, berarti berhasil.
-
-### Langkah 3 — Pasang Go (sekali saja, untuk membangun)
-
-Untuk server dengan prosesor biasa (amd64):
+### 2. Install Go (one time, to build)
 
 ```bash
 curl -fsSL https://go.dev/dl/go1.24.4.linux-amd64.tar.gz | sudo tar -C /usr/local -xzf -
@@ -64,69 +45,49 @@ source /etc/profile.d/go.sh
 go version
 ```
 
-Jika server pakai ARM (misalnya Raspberry Pi / VPS ARM), ganti `amd64` dengan `arm64` pada nama file di atas.
+Use `arm64` instead of `amd64` on ARM servers.
 
-### Langkah 4 — Ambil kode aplikasi
-
-Repo git-nya masih bernama `xinu-downloader` (nama produk: **XinDownloader**) dan bersifat privat. Ambil dari mirror mana pun yang bisa Anda akses — akun GitHub `x-inu` sedang ditangguhkan, jadi kalau GitHub tidak bisa dibuka, gunakan Codeberg/GitLab/Gitea:
+### 3. Get the code
 
 ```bash
 sudo mkdir -p /home/downloader
 sudo chown -R $USER /home/downloader
-git clone https://codeberg.org/x-inu/xinu-downloader.git /home/downloader
+git clone https://github.com/x-inu/xinu-downloader.git /home/downloader
 cd /home/downloader
 ```
 
-URL alternatif:
-
-- GitLab: `https://gitlab.com/Xinu/xinu-downloader.git`
-- Gitea: `https://gitea.com/xinu/xinu-downloader.git`
-- GitHub (bila akun sudah pulih): `https://github.com/x-inu/xinu-downloader.git`
-
-> Siapkan token atau SSH key untuk host yang Anda pilih.
-
-### Langkah 5 — Bangun aplikasi
+### 4. Build
 
 ```bash
 CGO_ENABLED=0 go build -o xindownloader .
-ls -la xindownloader
+ls -la xindownloader   # a ~10 MB file means success
 ```
 
-Jika muncul file `xindownloader` (ukurannya sekitar 10 MB), berarti berhasil.
-
-> `CGO_ENABLED=0` menghasilkan binary statis murni: aman disalin ke server Linux apa pun tanpa mengutak-atik library sistem.
-
-### Langkah 6 — Pasang ffmpeg
+### 5. Install ffmpeg
 
 ```bash
 sudo apt update && sudo apt install -y ffmpeg
 ```
 
-### Langkah 7 — Pasang yt-dlp beserta ekstra TikTok/Facebook
-
-> Kalau muncul error soal `--break-system-packages` tidak dikenal, hapus tulisan itu lalu jalankan ulang.
+### 6. Install yt-dlp
 
 ```bash
 sudo python3 -m pip install -U "yt-dlp[curl-cffi]" --break-system-packages
 yt-dlp --version
 ```
 
-**Catatan penting:** jalankan ulang perintah ini **sekitar setiap 1–2 bulan**.
-Situs-situs video sering mengubah sistemnya; kalau yt-dlp sudah lama tidak di-update,
-link dari TikTok/Facebook bisa mulai tidak terbaca.
+Run this again every 1–2 months so TikTok/Facebook links keep working.
 
-### Langkah 8 — Coba jalankan sekali
+### 7. Try it
 
 ```bash
 PORT=3005 ./xindownloader
 ```
 
-Jika muncul `XinDownloader server running at http://localhost:3005`, artinya berhasil.
-Buka `http://IP-SERVER:3005` di browser untuk mencoba. Untuk menghentikannya kembali, tekan `Ctrl + C`.
+Open `http://YOUR-SERVER-IP:3005` in a browser. Press `Ctrl+C` to stop.
+If it is unreachable from outside: `sudo ufw allow 3005`.
 
-> Kalau halaman tidak terbuka dari luar server, port-nya mungkin tertutup: `sudo ufw allow 3005`.
-
-### Langkah 9 — Jalankan secara permanen dengan PM2
+### 8. Run permanently with PM2
 
 ```bash
 sudo npm install -g pm2
@@ -135,20 +96,14 @@ pm2 save
 pm2 startup
 ```
 
-Perintah `pm2 startup` akan menampilkan satu perintah panjang — **salin lalu tempelkan dan jalankan**.
-Jalankan `pm2 list` dan pastikan statusnya `online`. Selesai — situs akan menyala kembali sendiri setelah server dinyalakan ulang.
-
-Untuk melihat log (misalnya saat ingin tahu penyebab error):
+Run the long command printed by `pm2 startup`, then confirm with `pm2 list`
+that the status is `online`. To view logs:
 
 ```bash
 pm2 logs xindownloader --lines 50
 ```
 
----
-
-## Cara memperbarui aplikasi
-
-Saat ada kode baru:
+## Updating
 
 ```bash
 cd /home/downloader
@@ -157,48 +112,32 @@ CGO_ENABLED=0 go build -o xindownloader .
 pm2 restart xindownloader
 ```
 
-Saat ingin memperbarui mesin pengunduh yt-dlp:
+## Limits
 
-```bash
-sudo python3 -m pip install -U "yt-dlp[curl-cffi]" --break-system-packages
-pm2 restart xindownloader
-```
+| Limit | Default |
+|---|---|
+| Scan + download actions | 15 / minute / IP |
+| Simultaneous downloads | 2 per IP |
+| Daily quota | 30 downloads per IP |
+| Max quality | 1080p (measured on the short side) |
+| Max file size | 2 GB |
+| File retention | 5 minutes |
 
----
+These values live at the top of `config.go`.
 
-## Batas-batas yang berlaku
+## Troubleshooting
 
-Batas ini mencegah server disalahgunakan. Angkanya bisa diubah di bagian atas `config.go`.
+| Problem | Fix |
+|---|---|
+| "Too many requests" | Wait a minute, then try again |
+| TikTok/Facebook links fail | Update yt-dlp (step 6), then `pm2 restart xindownloader` |
+| Download stops midway | The server restarted; try again |
+| Result file unavailable | It expired after 5 minutes; download again |
+| Anything else | Check `pm2 logs xindownloader --lines 50` |
 
-| Batas | Nilai bawaan | Artinya |
-|---|---|---|
-| Pemindaian link + klik unduh | 15 kali/menit/alamat IP | Jika sering klik, tunggu maksimal 1 menit |
-| Unduhan serentak | 2 file sekaligus per IP | Menjaga server agar tidak berat |
-| Kuota harian | 30 unduhan per IP | Cukup untuk pemakaian pribadi |
-| Kualitas maksimal | 1080p (diukur dari sisi pendek) | Menghemat ruang & bandwidth |
-| Ukuran file | maksimal 2 GB | Supaya tidak membebani bandwidth server |
-| Penyimpanan file hasil | dihapus 5 menit setelah selesai | Jadi unduh dan simpan dengan cepat |
-| Video yang butuh login (FB privat, IG) | Tidak didukung | Butuh cookie akun — sengaja tidak diaktifkan |
+## Technical notes
 
----
-
-## Kalau ada masalah
-
-| Keluhan | Kemungkinan penyebab | Solusinya |
-|---|---|---|
-| Klik download muncul "Too many requests" | Terlalu banyak aktivitas dalam 1 menit | Tunggu 1 menit, lalu coba lagi |
-| TikTok/Facebook tidak bisa dibaca | yt-dlp sudah lama | Ulangi Langkah 7 + `pm2 restart xindownloader` |
-| Download batal di tengah jalan | Server sempat di-restart | Coba unduh lagi |
-| File hasil tidak bisa diunduh | Sudah melewati 5 menit di server | Unduh ulang dan simpan lebih cepat |
-| Ada masalah lain | Berbagai kemungkinan | Buka log untuk melihat penyebabnya: `pm2 logs xindownloader --lines 50` |
-
----
-
-## Info ringkas untuk yang paham teknis
-
-- **Struktur:** server ditulis dalam **Go** (`main.go`, `handlers.go`, `jobs.go`, `ratelimit.go`, `ssrf.go`, `security.go`, `util.go`, `config.go`), tampilan web di `public/` (HTML/CSS/JS polos, tanpa framework), `ecosystem.config.js` (PM2, nama `xindownloader`, port `3005`).
-- **Versi:** `v0.1.0` — rilis pertama berbasis Go (single binary pengganti versi Node).
-- **Build:** `go build -o xindownloader .` (satu binary statis, tanpa dependensi eksternal). Uji: `go test ./...`.
-- **API:** `POST /api/info` (pindai) · `POST /api/download` (mulai unduhan → `jobId`, boleh kirim `orientation`: `portrait`/`landscape`) · `GET /api/status/:jobId` (progres) · `GET /api/thumb` (thumbnail via server).
-- **Keamanan:** security headers setara helmet, pengaman SSRF (DNS di-resolve, IP privat ditolak), rate-limit terpisah (`/api/info` + `/api/download` 15/menit, `/api/status` 150/menit, `/api/thumb` 60/menit), kuota per IP, cap 1080p & 2 GB, job TTL 10 menit, cleanup file setiap 30 detik.
-- **yt-dlp dipanggil dengan:** `--retries 5 --fragment-retries 10 --socket-timeout 30`, pilihan format sadar-orientasi, dan template nama file `%(title).150B` (judul panjang otomatis dipotong).
+- Backend: Go (single static binary). Frontend: plain HTML/CSS/JS in `public/`.
+- Process manager: `ecosystem.config.js` (app name `xindownloader`, port `3005`).
+- API: `POST /api/info`, `POST /api/download`, `GET /api/status/:jobId`, `GET /api/thumb`.
+- Current version: `v0.1.0`.
