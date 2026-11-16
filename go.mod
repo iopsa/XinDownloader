@@ -1,3 +1,3 @@
-module xinu-downloader
+module xindownloader
 
 go 1.24

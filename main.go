@@ -34,7 +34,7 @@ func main() {
 	mux.Handle("GET /", http.FileServer(http.Dir(publicDir)))
 
 	handler := securityHeaders(mux)
-	log.Printf("XINU server running at http://localhost:%s", port)
+	log.Printf("XinDownloader server running at http://localhost:%s", port)
 	log.Fatal(http.ListenAndServe(":"+port, handler))
 }
 

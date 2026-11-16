@@ -1,8 +1,8 @@
 module.exports = {
   apps: [
     {
-      name: 'xinu-downloader',
-      script: './xinu-downloader',
+      name: 'xindownloader',
+      script: './xindownloader',
       cwd: '/home/downloader',
       instances: 1,
       exec_mode: 'fork',

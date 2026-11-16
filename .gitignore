@@ -1,4 +1,4 @@
 public/downloads/*
 !public/downloads/.keep
 .env
-/xinu-downloader
+/xindownloader

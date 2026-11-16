@@ -116,7 +116,7 @@ func TestBuildDownloadArgs(t *testing.T) {
 	if !hasArgPair(mp3, "-f", "ba") || !hasArgPair(mp3, "--audio-format", "mp3") {
 		t.Errorf("mp3 branch wrong: %v", mp3)
 	}
-	if !strings.Contains(strings.Join(mp3, " "), "XINU-JOB1-%(title).150B.%(ext)s") {
+	if !strings.Contains(strings.Join(mp3, " "), "XD-JOB1-%(title).150B.%(ext)s") {
 		t.Errorf("mp3 template should carry no resolution suffix: %v", mp3)
 	}
 

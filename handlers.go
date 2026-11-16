@@ -310,7 +310,7 @@ func buildDownloadArgs(jobID, rawURL, cleanFormat, safeResolution, safeOrientati
 	}
 	// Byte-truncate the title field: long captions (Facebook!) can push the
 	// filename over the filesystem's 255-byte component limit (ENAMETOOLONG).
-	template := filepath.Join(downloadsDir, "XINU-"+jobID+"-%(title).150B"+suffix+".%(ext)s")
+	template := filepath.Join(downloadsDir, "XD-"+jobID+"-%(title).150B"+suffix+".%(ext)s")
 	args = append(args, "-o", template)
 
 	switch {
@@ -422,7 +422,7 @@ func finalizeDownload(jobID, ip string) {
 		jm.finishJob(jobID, ip, "failed", strPtr("Failed to find downloaded file."), nil)
 		return
 	}
-	prefix := "XINU-" + jobID + "-"
+	prefix := "XD-" + jobID + "-"
 	matched := ""
 	for _, e := range entries {
 		if strings.HasPrefix(e.Name(), prefix) {

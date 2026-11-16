@@ -1,6 +1,6 @@
-# XINU Downloader
+# XinDownloader
 
-**XINU Downloader** ini adalah sebuah situs untuk mengunduh (download) video yang bisa dipasang di server sendiri.
+**XinDownloader** ini adalah sebuah situs untuk mengunduh (download) video yang bisa dipasang di server sendiri.
 Cara memakainya sangat sederhana: buka situsnya → **tempel (paste) link video** → lihat hasil pemindaian → pilih format → klik tombol download.
 
 Bisa dipakai untuk tautan dari **YouTube, TikTok, Facebook, Twitter/X, Reddit, dan situs lainnya** —
@@ -80,11 +80,11 @@ cd /home/downloader
 ### Langkah 5 — Bangun aplikasi
 
 ```bash
-go build -o xinu-downloader .
-ls -la xinu-downloader
+go build -o xindownloader .
+ls -la xindownloader
 ```
 
-Jika muncul file `xinu-downloader` (ukurannya sekitar 10 MB), berarti berhasil.
+Jika muncul file `xindownloader` (ukurannya sekitar 10 MB), berarti berhasil.
 
 ### Langkah 6 — Pasang ffmpeg
 
@@ -108,10 +108,10 @@ link dari TikTok/Facebook bisa mulai tidak terbaca.
 ### Langkah 8 — Coba jalankan sekali
 
 ```bash
-PORT=3005 ./xinu-downloader
+PORT=3005 ./xindownloader
 ```
 
-Jika muncul `XINU server running at http://localhost:3005`, artinya berhasil.
+Jika muncul `XinDownloader server running at http://localhost:3005`, artinya berhasil.
 Buka `http://IP-SERVER:3005` di browser untuk mencoba. Untuk menghentikannya kembali, tekan `Ctrl + C`.
 
 > Kalau halaman tidak terbuka dari luar server, port-nya mungkin tertutup: `sudo ufw allow 3005`.
@@ -131,7 +131,7 @@ Jalankan `pm2 list` dan pastikan statusnya `online`. Selesai — situs akan meny
 Untuk melihat log (misalnya saat ingin tahu penyebab error):
 
 ```bash
-pm2 logs xinu-downloader --lines 50
+pm2 logs xindownloader --lines 50
 ```
 
 ---
@@ -143,15 +143,15 @@ Saat ada kode baru:
 ```bash
 cd /home/downloader
 git pull
-go build -o xinu-downloader .
-pm2 restart xinu-downloader
+go build -o xindownloader .
+pm2 restart xindownloader
 ```
 
 Saat ingin memperbarui mesin pengunduh yt-dlp:
 
 ```bash
 sudo python3 -m pip install -U "yt-dlp[curl-cffi]" --break-system-packages
-pm2 restart xinu-downloader
+pm2 restart xindownloader
 ```
 
 ---
@@ -177,17 +177,17 @@ Batas ini mencegah server disalahgunakan. Angkanya bisa diubah di bagian atas `c
 | Keluhan | Kemungkinan penyebab | Solusinya |
 |---|---|---|
 | Klik download muncul "Too many requests" | Terlalu banyak aktivitas dalam 1 menit | Tunggu 1 menit, lalu coba lagi |
-| TikTok/Facebook tidak bisa dibaca | yt-dlp sudah lama | Ulangi Langkah 7 + `pm2 restart xinu-downloader` |
+| TikTok/Facebook tidak bisa dibaca | yt-dlp sudah lama | Ulangi Langkah 7 + `pm2 restart xindownloader` |
 | Download batal di tengah jalan | Server sempat di-restart | Coba unduh lagi |
 | File hasil tidak bisa diunduh | Sudah melewati 5 menit di server | Unduh ulang dan simpan lebih cepat |
-| Ada masalah lain | Berbagai kemungkinan | Buka log untuk melihat penyebabnya: `pm2 logs xinu-downloader --lines 50` |
+| Ada masalah lain | Berbagai kemungkinan | Buka log untuk melihat penyebabnya: `pm2 logs xindownloader --lines 50` |
 
 ---
 
 ## Info ringkas untuk yang paham teknis
 
-- **Struktur:** server ditulis dalam **Go** (`main.go`, `handlers.go`, `jobs.go`, `ratelimit.go`, `ssrf.go`, `security.go`, `util.go`, `config.go`), tampilan web di `public/` (HTML/CSS/JS polos, tanpa framework), `ecosystem.config.js` (PM2, nama `xinu-downloader`, port `3005`).
-- **Build:** `go build -o xinu-downloader .` (satu binary statis, tanpa dependensi eksternal). Uji: `go test ./...`.
+- **Struktur:** server ditulis dalam **Go** (`main.go`, `handlers.go`, `jobs.go`, `ratelimit.go`, `ssrf.go`, `security.go`, `util.go`, `config.go`), tampilan web di `public/` (HTML/CSS/JS polos, tanpa framework), `ecosystem.config.js` (PM2, nama `xindownloader`, port `3005`).
+- **Build:** `go build -o xindownloader .` (satu binary statis, tanpa dependensi eksternal). Uji: `go test ./...`.
 - **API:** `POST /api/info` (pindai) · `POST /api/download` (mulai unduhan → `jobId`, boleh kirim `orientation`: `portrait`/`landscape`) · `GET /api/status/:jobId` (progres) · `GET /api/thumb` (thumbnail via server).
 - **Keamanan:** security headers setara helmet, pengaman SSRF (DNS di-resolve, IP privat ditolak), rate-limit terpisah (`/api/info` + `/api/download` 15/menit, `/api/status` 150/menit, `/api/thumb` 60/menit), kuota per IP, cap 1080p & 2 GB, job TTL 10 menit, cleanup file setiap 30 detik.
 - **yt-dlp dipanggil dengan:** `--retries 5 --fragment-retries 10 --socket-timeout 30`, pilihan format sadar-orientasi, dan template nama file `%(title).150B` (judul panjang otomatis dipotong).
