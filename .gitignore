@@ -1,4 +1,4 @@
-node_modules
 public/downloads/*
 !public/downloads/.keep
 .env
+/xinu-downloader
