@@ -54,7 +54,8 @@ git clone https://codeberg.org/x-inu/XinDownloader.git /home/downloader
 cd /home/downloader
 ```
 
-Mirrors: [Codeberg](https://codeberg.org/x-inu/XinDownloader) ·
+Mirrors: [GitHub](https://github.com/iopsa/XinDownloader) ·
+[Codeberg](https://codeberg.org/x-inu/XinDownloader) ·
 [GitLab](https://gitlab.com/Xinu/XinDownloader) ·
 [Gitea](https://gitea.com/xinu/XinDownloader) ·
 [Hugging Face](https://huggingface.co/xiomp/xindownloader)
